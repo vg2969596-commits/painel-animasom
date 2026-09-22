@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0a1130" />
+<title>Painel Animasom</title>
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icons/icon-32.png" />
+<link rel="apple-touch-icon" href="icons/icon-180.png" />
+<style>
+  :root {
+    /* paleta baseada no brasão Rio Sul — Sentinelas do Infinito */
+    --bg: #0a1130;
+    --plane: #070b22;
+    --surface: #10163a;
+    --surface-2: #171f4a;
+    --border: rgba(212,175,55,0.16);
+    --text: #f4f0e4;
+    --text-secondary: #b9bdd6;
+    --muted: #767ba0;
+    --gold: #d4af37;
+    --gold-soft: #f0cf62;
+
+    /* categorical (project) colors — dataviz palette, dark steps */
+    --proj-leads: #d95926;   /* orange — Corrida dos Leads */
+    --proj-disparo: #3987e5; /* blue — Animasom Disparador */
+    --proj-check: #199e70;   /* aqua — Organização dos Sentinelas */
+
+    --good: #0ca30c;
+    --warn: #c98500;
+
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--plane);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding-inline: 16px;
+    padding-block: 12px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+  header {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 5;
+    background: var(--plane);
+    padding-block: 8px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  header .marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  header img.logo {
+    width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
+    box-shadow: 0 0 0 1px var(--border);
+  }
+  header h1 { font-size: 1.05rem; margin: 0; font-weight: 700; letter-spacing: -0.01em; color: var(--gold-soft); }
+  header .sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+  #btnAtualizar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 0.8rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+  #btnAtualizar:active { background: var(--surface-2); }
+  #btnAtualizar .spin { display: inline-block; transition: transform 0.5s; }
+  #btnAtualizar.loading .spin { animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .periodo {
+    display: flex;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 4px;
+    gap: 4px;
+  }
+  .periodo button {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 8px 0;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .periodo button.ativo { background: var(--surface-2); color: var(--gold-soft); box-shadow: inset 0 0 0 1px var(--border); }
+
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .kpi .dot { width: 8px; height: 8px; border-radius: 50%; margin-bottom: 2px; }
+  .kpi .valor { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+  .kpi .rotulo { font-size: 0.68rem; color: var(--text-secondary); line-height: 1.2; }
+
+  section h2 {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin: 0 0 8px;
+  }
+
+  .projetos { display: flex; flex-direction: column; gap: 10px; }
+  .projeto-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .projeto-card .topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .projeto-card .nome { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.92rem; }
+  .projeto-card .nome .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .projeto-card a.abrir {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    text-decoration: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 9px;
+    white-space: nowrap;
+  }
+  .barra-fundo { height: 6px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+  .barra-fill { height: 100%; border-radius: 4px; }
+  .projeto-card .linha-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .feed { display: flex; flex-direction: column; gap: 2px; }
+  .feed-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .feed-item:last-child { border-bottom: none; }
+  .feed-item .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .feed-item .desc { flex: 1; min-width: 0; font-size: 0.82rem; }
+  .feed-item .desc b { font-weight: 600; }
+  .feed-item .qtd { font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .feed-item .tempo { font-size: 0.68rem; color: var(--muted); white-space: nowrap; }
+  .vazio { color: var(--muted); font-size: 0.82rem; padding: 14px 4px; text-align: center; }
+
+  footer { text-align: center; color: var(--muted); font-size: 0.68rem; padding-block: 12px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  footer .creditos { margin-top: 4px; color: var(--gold); opacity: 0.75; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="marca">
+      <img class="logo" src="icons/icon-192.png" alt="Sentinelas do Infinito" />
+      <div>
+        <h1>Painel Animasom</h1>
+        <div class="sub" id="statusTexto">Carregando...</div>
+      </div>
+    </div>
+    <button id="btnAtualizar" onclick="carregarTudo(true)">
+      <span class="spin">⟳</span> Atualizar
+    </button>
+  </header>
+
+  <div class="periodo" id="periodoControl">
+    <button data-dias="1" class="ativo">Hoje</button>
+    <button data-dias="7">7 dias</button>
+    <button data-dias="30">30 dias</button>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi">
+      <span class="dot" style="background:var(--proj-leads)"></span>
+      <span class="valor" id="kpiLeads">–</span>
+      <span class="rotulo">Leads lançados</span>
+    </div>
+    <div class="kpi">
+      <span class="dot" style="background:var(--proj-disparo)"></span>
+      <span class="valor" id="kpiDisparos">–</span>
+      <span class="rotulo">Disparos enviados</span>
+    </div>
+    <div class="kpi">
+      <span class="dot" style="background:var(--proj-check)"></span>
+      <span class="valor" id="kpiChecklist">–</span>
+      <span class="rotulo">Itens de checklist</span>
+    </div>
+  </div>
+
+  <section>
+    <h2>Projetos</h2>
+    <div class="projetos" id="listaProjetos"></div>
+  </section>
+
+  <section>
+    <h2>Atividade recente</h2>
+    <div class="feed" id="feedAtividade"><div class="vazio">Carregando…</div></div>
+  </section>
+
+  <footer>
+    Ecossistema Animasom · dados do Supabase, atualiza ao abrir
+    <div class="creditos">Desenvolvido por Victor</div>
+  </footer>
+</div>
+
+<script>
+const SUPABASE_URL = "https://wpawajkguxvofpexhufn.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_4uAvBCGWXgPG_lyfyWeP0g_OyIivucf";
+
+const PROJETOS = {
+  "corrida-dos-leads": { nome: "Corrida dos Leads", cor: "var(--proj-leads)", url: "https://vg2969596-commits.github.io/corrida-dos-leads/", tipo: "lead_lancado", unidade: "leads" },
+  "animasom-disparador": { nome: "Disparador Animasom", cor: "var(--proj-disparo)", url: "https://vg2969596-commits.github.io/animasom-disparador/", tipo: "disparo_enviado", unidade: "disparos" },
+  "organizacao-sentinelas": { nome: "Organização dos Sentinelas", cor: "var(--proj-check)", url: "https://organizacao-sentinelas.vercel.app", tipo: "checklist_concluido", unidade: "itens" },
+};
+
+const ICONES_TIPO = {
+  lead_lancado: "Lead lançado",
+  disparo_enviado: "Disparo enviado",
+  checklist_concluido: "Item concluído",
+  tarefa_extra_concluida: "Tarefa extra",
+};
+
+let diasSelecionado = 1;
+
+async function buscarEventos(diasAtras) {
+  const desde = new Date(Date.now() - diasAtras * 24 * 60 * 60 * 1000).toISOString();
+  const url = `${SUPABASE_URL}/rest/v1/eventos?criado_em=gte.${encodeURIComponent(desde)}&order=criado_em.desc&limit=500`;
+  const resp = await fetch(url, {
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+  });
+  if (!resp.ok) throw new Error(`Erro ${resp.status} ao buscar eventos`);
+  return resp.json();
+}
+
+function tempoRelativo(iso) {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const min = Math.round(diffMs / 60000);
+  if (min < 1) return "agora";
+  if (min < 60) return `${min}min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h}h`;
+  const d = Math.round(h / 24);
+  return `${d}d`;
+}
+
+function renderKPIs(eventos) {
+  const somaPorTipo = {};
+  eventos.forEach((e) => {
+    somaPorTipo[e.tipo] = (somaPorTipo[e.tipo] || 0) + Number(e.quantidade || 1);
+  });
+  document.getElementById("kpiLeads").textContent = somaPorTipo["lead_lancado"] || 0;
+  document.getElementById("kpiDisparos").textContent = somaPorTipo["disparo_enviado"] || 0;
+  document.getElementById("kpiChecklist").textContent = somaPorTipo["checklist_concluido"] || 0;
+}
+
+function renderProjetos(eventos) {
+  const somaPorProjeto = {};
+  eventos.forEach((e) => {
+    somaPorProjeto[e.projeto] = (somaPorProjeto[e.projeto] || 0) + Number(e.quantidade || 1);
+  });
+  const maior = Math.max(1, ...Object.values(somaPorProjeto));
+
+  const container = document.getElementById("listaProjetos");
+  container.innerHTML = "";
+  Object.entries(PROJETOS).forEach(([slug, info]) => {
+    const total = somaPorProjeto[slug] || 0;
+    const pct = Math.round((total / maior) * 100);
+    const card = document.createElement("div");
+    card.className = "projeto-card";
+    card.innerHTML = `
+      <div class="topo">
+        <div class="nome"><span class="dot" style="background:${info.cor}"></span>${info.nome}</div>
+        <a class="abrir" href="${info.url}" target="_blank" rel="noopener">Abrir ↗</a>
+      </div>
+      <div class="barra-fundo"><div class="barra-fill" style="width:${pct}%; background:${info.cor}"></div></div>
+      <div class="linha-meta"><span>${total} ${info.unidade} no período</span></div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function renderFeed(eventos) {
+  const container = document.getElementById("feedAtividade");
+  if (eventos.length === 0) {
+    container.innerHTML = '<div class="vazio">Nenhum evento nesse período ainda.</div>';
+    return;
+  }
+  container.innerHTML = "";
+  eventos.slice(0, 30).forEach((e) => {
+    const info = PROJETOS[e.projeto] || { nome: e.projeto, cor: "var(--muted)" };
+    const item = document.createElement("div");
+    item.className = "feed-item";
+    item.innerHTML = `
+      <span class="dot" style="background:${info.cor}"></span>
+      <span class="desc"><b>${info.nome}</b> — ${ICONES_TIPO[e.tipo] || e.tipo}${e.responsavel ? ` · ${e.responsavel}` : ""}</span>
+      <span class="qtd">+${e.quantidade || 1}</span>
+      <span class="tempo">${tempoRelativo(e.criado_em)}</span>
+    `;
+    container.appendChild(item);
+  });
+}
+
+async function carregarTudo(manual) {
+  const btn = document.getElementById("btnAtualizar");
+  const status = document.getElementById("statusTexto");
+  btn.classList.add("loading");
+  try {
+    const eventos = await buscarEventos(diasSelecionado);
+    renderKPIs(eventos);
+    renderProjetos(eventos);
+    renderFeed(eventos);
+    status.textContent = `Atualizado agora`;
+  } catch (err) {
+    status.textContent = "Não foi possível carregar os dados agora";
+    console.error(err);
+  } finally {
+    btn.classList.remove("loading");
+  }
+}
+
+document.getElementById("periodoControl").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-dias]");
+  if (!btn) return;
+  document.querySelectorAll("#periodoControl button").forEach((b) => b.classList.remove("ativo"));
+  btn.classList.add("ativo");
+  diasSelecionado = Number(btn.dataset.dias);
+  carregarTudo();
+});
+
+carregarTudo();
+</script>
+</body>
+</html>
