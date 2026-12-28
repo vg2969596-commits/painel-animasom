@@ -252,14 +252,58 @@ const ICONES_TIPO = {
 
 let diasSelecionado = 1;
 
-async function buscarEventos(diasAtras) {
-  const desde = new Date(Date.now() - diasAtras * 24 * 60 * 60 * 1000).toISOString();
-  const url = `${SUPABASE_URL}/rest/v1/eventos?criado_em=gte.${encodeURIComponent(desde)}&order=criado_em.desc&limit=500`;
-  const resp = await fetch(url, {
-    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+const TAMANHO_PAGINA = 1000;
+
+// Evita que um texto vindo do banco seja interpretado como HTML na página.
+function escaparHtml(texto) {
+  return String(texto).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+// "Hoje" começa à meia-noite; os demais períodos incluem o dia de hoje.
+function inicioDoPeriodo(dias) {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - (dias - 1));
+  return d;
+}
+
+// Busca em páginas, para os totais não serem cortados quando há muitos eventos.
+async function buscarEventos(desde) {
+  const todos = [];
+  for (;;) {
+    const url = `${SUPABASE_URL}/rest/v1/eventos?select=projeto,tipo,quantidade,responsavel,criado_em,item_id:detalhes->>item_id,data_item:detalhes->>data,tarefa_id:detalhes->>tarefa_id&criado_em=gte.${encodeURIComponent(desde.toISOString())}&order=criado_em.desc&limit=${TAMANHO_PAGINA}&offset=${todos.length}`;
+    const resp = await fetch(url, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+    });
+    if (!resp.ok) throw new Error(`Erro ${resp.status} ao buscar eventos`);
+    const pagina = await resp.json();
+    todos.push(...pagina);
+    if (pagina.length < TAMANHO_PAGINA) return removerRepetidos(todos);
+  }
+}
+
+// Marcar, desmarcar e marcar de novo o mesmo item gera vários eventos.
+// Fica só o mais recente de cada item por dia (a lista já vem ordenada).
+function removerRepetidos(eventos) {
+  const vistos = new Set();
+  return eventos.filter((e) => {
+    const chave = e.item_id ? `item:${e.item_id}:${e.data_item}` : e.tarefa_id ? `extra:${e.tarefa_id}` : null;
+    if (!chave) return true;
+    if (vistos.has(chave)) return false;
+    vistos.add(chave);
+    return true;
   });
-  if (!resp.ok) throw new Error(`Erro ${resp.status} ao buscar eventos`);
-  return resp.json();
+}
+
+function somarQuantidade(eventos) {
+  return eventos.reduce((soma, e) => soma + Number(e.quantidade ?? 1), 0);
+}
+
+function textoVariacao(atual, anterior) {
+  if (atual === anterior) return "= igual ao período anterior";
+  if (anterior <= 0) return `▲ antes: ${anterior}`;
+  const pct = Math.round(((atual - anterior) / anterior) * 100);
+  return `${pct >= 0 ? "▲ +" : "▼ "}${pct}% (antes: ${anterior})`;
 }
 
 function tempoRelativo(iso) {
@@ -276,17 +320,17 @@ function tempoRelativo(iso) {
 function renderKPIs(eventos) {
   const somaPorTipo = {};
   eventos.forEach((e) => {
-    somaPorTipo[e.tipo] = (somaPorTipo[e.tipo] || 0) + Number(e.quantidade || 1);
+    somaPorTipo[e.tipo] = (somaPorTipo[e.tipo] || 0) + Number(e.quantidade ?? 1);
   });
   document.getElementById("kpiLeads").textContent = somaPorTipo["lead_lancado"] || 0;
   document.getElementById("kpiDisparos").textContent = somaPorTipo["disparo_enviado"] || 0;
   document.getElementById("kpiChecklist").textContent = somaPorTipo["checklist_concluido"] || 0;
 }
 
-function renderProjetos(eventos) {
+function renderProjetos(eventos, anteriores) {
   const somaPorProjeto = {};
-  eventos.forEach((e) => {
-    somaPorProjeto[e.projeto] = (somaPorProjeto[e.projeto] || 0) + Number(e.quantidade || 1);
+  Object.keys(PROJETOS).forEach((slug) => {
+    somaPorProjeto[slug] = somarQuantidade(eventos.filter((e) => e.projeto === slug));
   });
   const maior = Math.max(1, ...Object.values(somaPorProjeto));
 
@@ -294,7 +338,8 @@ function renderProjetos(eventos) {
   container.innerHTML = "";
   Object.entries(PROJETOS).forEach(([slug, info]) => {
     const total = somaPorProjeto[slug] || 0;
-    const pct = Math.round((total / maior) * 100);
+    const pct = Math.max(0, Math.round((total / maior) * 100));
+    const anterior = somarQuantidade(anteriores.filter((e) => e.projeto === slug));
     const card = document.createElement("div");
     card.className = "projeto-card";
     card.innerHTML = `
@@ -303,7 +348,7 @@ function renderProjetos(eventos) {
         <a class="abrir" href="${info.url}" target="_blank" rel="noopener">Abrir ↗</a>
       </div>
       <div class="barra-fundo"><div class="barra-fill" style="width:${pct}%; background:${info.cor}"></div></div>
-      <div class="linha-meta"><span>${total} ${info.unidade} no período</span></div>
+      <div class="linha-meta"><span>${total} ${info.unidade} no período</span><span>${textoVariacao(total, anterior)}</span></div>
     `;
     container.appendChild(card);
   });
@@ -317,13 +362,13 @@ function renderFeed(eventos) {
   }
   container.innerHTML = "";
   eventos.slice(0, 30).forEach((e) => {
-    const info = PROJETOS[e.projeto] || { nome: e.projeto, cor: "var(--muted)" };
+    const info = PROJETOS[e.projeto] || { nome: escaparHtml(e.projeto), cor: "var(--muted)" };
     const item = document.createElement("div");
     item.className = "feed-item";
     item.innerHTML = `
       <span class="dot" style="background:${info.cor}"></span>
-      <span class="desc"><b>${info.nome}</b> — ${ICONES_TIPO[e.tipo] || e.tipo}${e.responsavel ? ` · ${e.responsavel}` : ""}</span>
-      <span class="qtd">+${e.quantidade || 1}</span>
+      <span class="desc"><b>${info.nome}</b> — ${ICONES_TIPO[e.tipo] || escaparHtml(e.tipo)}${e.responsavel ? ` · ${escaparHtml(e.responsavel)}` : ""}</span>
+      <span class="qtd">${Number(e.quantidade ?? 1) >= 0 ? "+" : ""}${Number(e.quantidade ?? 1)}</span>
       <span class="tempo">${tempoRelativo(e.criado_em)}</span>
     `;
     container.appendChild(item);
@@ -335,9 +380,18 @@ async function carregarTudo(manual) {
   const status = document.getElementById("statusTexto");
   btn.classList.add("loading");
   try {
-    const eventos = await buscarEventos(diasSelecionado);
+    // Busca o dobro do período para comparar com o mesmo intervalo anterior.
+    const dias = diasSelecionado;
+    const inicio = inicioDoPeriodo(dias);
+    const recuar = (data) => new Date(new Date(data).setDate(new Date(data).getDate() - dias));
+    const inicioAnterior = recuar(inicio);
+    const fimAnterior = recuar(new Date());
+    const todos = await buscarEventos(inicioAnterior);
+    if (dias !== diasSelecionado) return; // o período mudou durante a busca
+    const eventos = todos.filter((e) => new Date(e.criado_em) >= inicio);
+    const anteriores = todos.filter((e) => new Date(e.criado_em) < fimAnterior);
     renderKPIs(eventos);
-    renderProjetos(eventos);
+    renderProjetos(eventos, anteriores);
     renderFeed(eventos);
     status.textContent = `Atualizado agora`;
   } catch (err) {
