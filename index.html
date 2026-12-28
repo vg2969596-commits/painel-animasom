@@ -173,6 +173,9 @@
   .feed-item .tempo { font-size: 0.68rem; color: var(--muted); white-space: nowrap; }
   .vazio { color: var(--muted); font-size: 0.82rem; padding: 14px 4px; text-align: center; }
 
+  .ajuda { margin-top: 16px; color: var(--text-secondary); font-size: 0.85rem; }
+  .ajuda summary { padding: 12px 0; color: var(--gold); font-weight: 600; cursor: pointer; }
+  .ajuda ol { margin: 0; padding-left: 22px; line-height: 1.6; }
   footer { text-align: center; color: var(--muted); font-size: 0.68rem; padding-block: 12px calc(16px + env(safe-area-inset-bottom, 0px)); }
   footer .creditos { margin-top: 4px; color: var(--gold); opacity: 0.75; }
 </style>
@@ -226,6 +229,15 @@
     <h2>Atividade recente</h2>
     <div class="feed" id="feedAtividade"><div class="vazio">Carregando…</div></div>
   </section>
+
+  <details class="ajuda">
+    <summary>❓ Como usar</summary>
+    <ol>
+      <li>Escolha <b>Hoje</b>, <b>7 dias</b> ou <b>30 dias</b>.</li>
+      <li>Veja o total de cada app e se subiu ou caiu em relação ao período anterior.</li>
+      <li>Toque em <b>Abrir</b> para entrar no app.</li>
+    </ol>
+  </details>
 
   <footer>
     Ecossistema Animasom · dados do Supabase, atualiza ao abrir
